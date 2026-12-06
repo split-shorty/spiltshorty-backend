@@ -7,6 +7,11 @@ import splitsRouter   from './routes/splits.js';
 import streamsRouter  from './routes/streams.js';
 import activityRouter from './routes/activity.js';
 
+// Express uses JSON.stringify internally; BigInt values from Prisma must be
+// converted to strings before serialisation.
+const bigIntReplacer = (_key: string, value: unknown) =>
+  typeof value === 'bigint' ? value.toString() : value;
+
 export function createApp() {
   const app = express();
 
@@ -14,6 +19,9 @@ export function createApp() {
   app.use(helmet());
   app.use(cors());
   app.use(express.json());
+
+  // Override res.json to handle BigInt serialization globally.
+  app.set('json replacer', bigIntReplacer);
 
   // ── Routes ──────────────────────────────────────────────────────────────────
   app.use('/api/health',   healthRouter);

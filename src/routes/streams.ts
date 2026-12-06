@@ -5,7 +5,7 @@ import { prisma } from '../db.js';
 const router = Router();
 
 const AddressParam = z.object({
-  address: z.string().min(56).max(69),
+  address: z.string().min(2).max(69).regex(/^[A-Z2-7]+$/, 'Invalid Stellar address'),
 });
 
 /**
