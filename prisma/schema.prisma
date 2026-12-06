@@ -1,0 +1,96 @@
+// Split Shorty — Prisma Schema
+// Tracks indexed Soroban events from the SplitShorty contract
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ── Split Pool ────────────────────────────────────────────────────────────────
+
+model Split {
+  id          String   @id  // on-chain split_id as string
+  adminAddress String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  recipients  SplitRecipient[]
+  ledgerEvents LedgerEvent[]
+
+  @@index([adminAddress])
+}
+
+model SplitRecipient {
+  id        String @id @default(cuid())
+  splitId   String
+  address   String
+  bps       Int    // basis points (1–10000)
+
+  split Split @relation(fields: [splitId], references: [id], onDelete: Cascade)
+
+  @@unique([splitId, address])
+  @@index([address])
+}
+
+// ── Streams ───────────────────────────────────────────────────────────────────
+
+model Stream {
+  id              String   @id  // on-chain stream_id as string
+  senderAddress   String
+  recipientAddress String
+  tokenAddress    String
+  totalAmount     String   // stored as string to preserve i128 precision
+  startTime       BigInt
+  cliffTime       BigInt
+  endTime         BigInt
+  isEnded         Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  ledgerEvents LedgerEvent[]
+
+  @@index([senderAddress])
+  @@index([recipientAddress])
+}
+
+// ── Ledger Events (unified activity log) ─────────────────────────────────────
+
+model LedgerEvent {
+  id          String   @id @default(cuid())
+  eventType   String   // SplitCreated | SplitDeposited | SplitClaimed | StreamCreated | StreamClaimed | StreamCancelled
+  ledger      Int
+  timestamp   BigInt
+  txHash      String
+  contractId  String
+
+  // Optional foreign keys — only one is set depending on event type
+  splitId     String?
+  streamId    String?
+
+  // Event-specific payload stored as JSON
+  payload     Json
+
+  createdAt   DateTime @default(now())
+
+  split  Split?  @relation(fields: [splitId],  references: [id])
+  stream Stream? @relation(fields: [streamId], references: [id])
+
+  @@index([contractId])
+  @@index([splitId])
+  @@index([streamId])
+  @@index([txHash])
+  @@index([ledger])
+}
+
+// ── Indexer Cursor ────────────────────────────────────────────────────────────
+
+model IndexerCursor {
+  id        String @id @default("singleton")  // always one row
+  cursor    String @default("")               // Soroban RPC pagination cursor
+  lastLedger Int   @default(0)
+  updatedAt DateTime @updatedAt
+}
