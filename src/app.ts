@@ -1,12 +1,14 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import swaggerUi from 'swagger-ui-express';
 
 import healthRouter   from './routes/health.js';
 import splitsRouter   from './routes/splits.js';
 import streamsRouter  from './routes/streams.js';
 import activityRouter from './routes/activity.js';
 import reportsRouter  from './routes/reports.js';
+import { openApiSpec } from './docs/openapi.js';
 
 // Express uses JSON.stringify internally; BigInt values from Prisma must be
 // converted to strings before serialisation.
@@ -17,10 +19,14 @@ export function createApp() {
   const app = express();
 
   // ── Middleware ──────────────────────────────────────────────────────────────
-  app.use(helmet());
+  app.use(helmet({ contentSecurityPolicy: false })); // CSP off so Swagger UI loads
   app.use(cors());
   app.use(express.json());
   app.set('json replacer', bigIntReplacer);
+
+  // ── OpenAPI / Swagger UI ────────────────────────────────────────────────────
+  app.use('/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
+  app.get('/docs.json', (_req, res) => res.json(openApiSpec));
 
   // ── Routes ──────────────────────────────────────────────────────────────────
   app.use('/api/health',   healthRouter);
